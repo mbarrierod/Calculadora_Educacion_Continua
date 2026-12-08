@@ -1631,6 +1631,8 @@
                             autocomplete="off">
                         <datalist id="bootList"></datalist>
                         <div class="hint">El nombre aparece en la cotización para el cliente.</div>
+                        <a class="perfil-btn" id="fichaBtnBootcamp" target="_blank" rel="noopener" hidden
+                            style="text-align:center;text-decoration:none">📄 Ficha Técnica</a>
                     </div>
                     <div class="hint">Los precios de Bootcamp son los mismos para todos los programas de Bootcamp.</div>
                 </div>
@@ -1649,6 +1651,10 @@
                             <button data-perfil="egresado" type="button">Egresados</button>
                         </div>
                         <div class="hint" id="perfilHint"></div>
+                    </div>
+                    <div class="field">
+                        <span class="lbl">Fichas técnicas por nivel</span>
+                        <div id="camFichas" style="display:grid;grid-template-columns:1fr 1fr;gap:8px"></div>
                     </div>
                 </div>
                 <div class="result" id="camResult" aria-live="polite"></div>
@@ -1711,27 +1717,71 @@
             const FICHAS_SHEET = 'https://docs.google.com/spreadsheets/d/1ViycYS9386xDq5xQEq3vwTazSwDTkO5zSUiw2DpCCSY/edit';
             let FICHAS_DATA = [];   // alternativa: pega aquí el JSON si no quieres consultar en vivo
             const STOP = new Set(['de', 'en', 'e', 'y', 'la', 'el', 'los', 'las', 'para', 'del', 'a']);
-            const toks = s => norm(s).replace(/^diplomado\s+(en\s+)?/, '').replace(/[^a-z0-9 ]/g, ' ').split(/\s+/).filter(w => w && !STOP.has(w));
+            const CAMBRIDGE_FICHA_URL = ''; // Si tienes el link directo al PDF de Cambridge, pégalo aquí
+
+            const toks = s => norm(s)
+                .replace(/\+.*$/, '') // quita "+ PROYECTOS ÁGILES CON SCRUM"
+                .replace(/^(diplomado|bootcamp)\s+(en\s+)?/, '')
+                .replace(/[^a-z0-9 ]/g, ' ')
+                .split(/\s+/)
+                .filter(w => w && !STOP.has(w))
+                .map(w => (w.length > 3 ? w.replace(/s$/, '') : w)); // iguala singular/plural
+
             let FICHAS = [];
-            function setFichas(d) { FICHAS = d.map(x => ({ t: toks(x.nombre), url: x.url })); updateFichaBtn() }
+
+            function setFichas(d) {
+                FICHAS = d.map(x => ({ t: toks(x.nombre), url: x.url }));
+                updateFichaBtn();
+                updateFichaBtnBootcamp();
+                updateFichaBtnCam();
+            }
+
             function findFicha(nombre) {
                 const t = toks(nombre), key = t.join(' ');
                 const ex = FICHAS.find(f => f.t.join(' ') === key);
                 if (ex) return ex.url;
+
                 let best = null, bs = 0;
                 FICHAS.forEach(f => {
-                    const inter = f.t.filter(w => t.includes(w)).length, sc = inter / (new Set([...f.t, ...t]).size);
-                    if (sc > bs) { bs = sc; best = f }
+                    const inter = f.t.filter(w => t.includes(w)).length;
+                    const sc = inter / (new Set([...f.t, ...t]).size);
+                    if (sc > bs) { bs = sc; best = f; }
                 });
                 return bs >= 0.5 ? best.url : null;
             }
+
             function updateFichaBtn() {
                 const a = $('fichaBtn'), p = dip.prog;
-                if (!p) { a.hidden = true; return }
+                if (!p) { a.hidden = true; return; }
                 const u = findFicha(p.nombre);
                 a.href = u || FICHAS_SHEET;
                 a.textContent = u ? '📄 Ficha Técnica' : '📄 Ficha No Encontrada: Abrir Listado';
                 a.hidden = false;
+            }
+
+            function updateFichaBtnBootcamp() {
+                const a = $('fichaBtnBootcamp');
+                const sel = $('bootName');
+                const nombre = sel ? sel.value.trim() : '';
+                if (!a || !nombre) { if (a) a.hidden = true; return; }
+
+                const u = findFicha(nombre);
+                a.href = u || FICHAS_SHEET;
+                a.textContent = u ? '📄 Ficha Técnica' : '📄 Ficha No Encontrada: Abrir Listado';
+                a.hidden = false;
+            }
+
+            function updateFichaBtnCam() {
+                const box = $('camFichas');
+                if (!box) return;
+                const camItems = FICHAS.filter(f => /cambridge/i.test(f.nombre));
+                if (!camItems.length) {
+                    box.innerHTML = '<a class="perfil-btn" href="' + esc(FICHAS_SHEET) + '" target="_blank" rel="noopener" style="grid-column:1/-1;margin-top:0;text-align:center;text-decoration:none">📄 Abrir Listado de Fichas</a>';
+                    return;
+                }
+                box.innerHTML = camItems.map(f =>
+                    '<a class="perfil-btn" href="' + esc(f.url) + '" target="_blank" rel="noopener" style="margin-top:0;text-align:center;text-decoration:none;padding:9px 8px;font-size:13px">📄 ' + esc(f.nombre) + '</a>'
+                ).join('');
             }
 
             function runsOf(meses) {
@@ -2005,6 +2055,7 @@
                     '<div class="options two">' + plans.map(optionCard).join('') + '</div>' +
                     '<div class="summary">' + summaryItem('Tipo', 'Bootcamp') + summaryItem('Pago mensual', '6 pagos') + summaryItem('Una exhibición', 'Descuento adicional') + '</div>' +
                     finishBlock();
+                updateFichaBtnBootcamp();
             }
             $('bootName').addEventListener('input', e => { boot.name = e.target.value; renderBoot() });
             $('bootResult').addEventListener('click', e => { if (e.target.closest('[data-act="finalize"]') && boot.quote) openQuote(boot.quote) });
@@ -2026,6 +2077,7 @@
                     '<div class="options' + (plans.length > 1 ? ' two' : '') + '">' + plans.map(optionCard).join('') + '</div>' +
                     '<div class="summary">' + summaryItem('Perfil', perfilTxt) + plans.map((pl, i) => summaryItem(plans.length > 1 ? 'Etiqueta opción ' + (i + 1) : 'Etiqueta', pl.codigo)).join('') + '</div>' +
                     finishBlock();
+                updateFichaBtnCam();
             }
             [...document.querySelectorAll('#perfilSeg button')].forEach(b => b.addEventListener('click', () => {
                 cam.perfil = b.dataset.perfil;
