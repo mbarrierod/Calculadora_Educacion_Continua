@@ -1730,7 +1730,11 @@
             let FICHAS = [];
 
             function setFichas(d) {
-                FICHAS = d.map(x => ({ t: toks(x.nombre), url: x.url }));
+                FICHAS = d.map(x => ({
+                    t: toks(x.nombre),
+                    nombre: x.nombre || '',
+                    url: x.url
+                }));
                 updateFichaBtn();
                 updateFichaBtnBootcamp();
                 updateFichaBtnCam();
