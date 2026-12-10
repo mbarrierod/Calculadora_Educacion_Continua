@@ -1550,9 +1550,150 @@
                 transition: background .12s, border-color .12s, color .12s
             }
         }
+
+        /* Botón lateral flotante de Google Drive */
+        body:not(.auth-ok) .side-drive-btn {
+            display: none !important;
+        }
+
+        .side-drive-btn {
+            position: fixed;
+            right: 24px;
+            bottom: 24px;
+            z-index: 40;
+            width: 56px;
+            height: 56px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: var(--panel);
+            color: var(--teal-ink);
+            border: 2px solid var(--teal);
+            font-size: 24px;
+            text-decoration: none;
+            box-shadow: 0 8px 24px rgba(0, 0, 0, .5);
+            transition: background .15s, transform .15s, box-shadow .15s;
+        }
+
+        .side-drive-btn:hover {
+            background: var(--teal-soft);
+            transform: scale(1.08);
+            box-shadow: 0 10px 28px rgba(47, 176, 163, .35);
+        }
+
+        /* Etiqueta flotante al pasar el mouse */
+        .side-drive-btn::before {
+            content: attr(data-tip);
+            /* antes decía attr(title) */
+            white-space: pre;
+            /* permite el salto de línea */
+            text-align: right;
+            position: absolute;
+            right: 68px;
+            background: var(--panel);
+            color: var(--text);
+            border: 1px solid var(--border);
+            padding: 6px 10px;
+            border-radius: 8px;
+            font: 600 12.5px var(--font-ui);
+            white-space: nowrap;
+            opacity: 0;
+            pointer-events: none;
+            transform: translateX(6px);
+            transition: opacity .15s, transform .15s;
+            box-shadow: 0 6px 16px rgba(0, 0, 0, .4);
+        }
+
+        .side-drive-btn:hover::before {
+            opacity: 1;
+            transform: translateX(0);
+        }
+
+        /* Galería de miniaturas de materiales */
+        .mat-sec {
+            margin: 18px 0;
+        }
+
+        .mat-head {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 8px;
+            margin-bottom: 10px;
+        }
+
+        .mat-head a {
+            font-size: 12px;
+            color: var(--teal-ink);
+            text-decoration: none;
+        }
+
+        .mat-head a:hover {
+            text-decoration: underline;
+        }
+
+        .mat-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(135px, 1fr));
+            gap: 10px;
+        }
+
+        .mat-card {
+            display: flex;
+            flex-direction: column;
+            background: var(--panel2);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            overflow: hidden;
+            text-decoration: none;
+            color: var(--text);
+            transition: border-color .15s, transform .15s;
+        }
+
+        .mat-card:hover {
+            border-color: var(--teal);
+            transform: translateY(-2px);
+        }
+
+        .mat-thumb {
+            width: 100%;
+            height: 92px;
+            object-fit: cover;
+            background: var(--panel3);
+            display: block;
+        }
+
+        .mat-fallback {
+            display: none;
+            width: 100%;
+            height: 92px;
+            align-items: center;
+            justify-content: center;
+            background: var(--panel3);
+            font-size: 28px;
+        }
+
+        .mat-info {
+            padding: 8px 9px;
+            font-size: 11.5px;
+            line-height: 1.3;
+        }
+
+        .mat-name {
+            display: -webkit-box;
+            -webkit-line-clamp: 2;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
+            word-break: break-word;
+        }
     </style>
 
     <div class="app">
+        <a class="side-drive-btn" href="https://drive.google.com/drive/folders/1os5IimeysAOk3Q-kxpfOZS3_uydArmv8"
+            target="_blank" rel="noopener"
+            data-tip="Carpeta de Materiales&#10;Ruta: Catalogo Programas › Educación Continua / Diplomados"
+            aria-label="Carpeta de Materiales">📁</a>
         <header>
             <div class="brand">S4LEARNING · CONSULTA DE PRECIOS EN LLAMADA</div>
             <h1>Calculadora de precios</h1>
@@ -1786,6 +1927,64 @@
                 box.innerHTML = camItems.map(f =>
                     '<a class="perfil-btn" href="' + esc(f.url) + '" target="_blank" rel="noopener" style="margin-top:0;text-align:center;text-decoration:none;padding:9px 8px;font-size:13px">📄 ' + esc(f.nombre) + '</a>'
                 ).join('');
+            }
+
+            const DRIVE_GENERAL_URL = 'https://drive.google.com/drive/folders/1os5IimeysAOk3Q-kxpfOZS3_uydArmv8';
+            const MAT_IGNORE = new Set(['fundamento', 'especial', 'integral', 'aplicada', 'aplicado', 'general', 'curso', 'ingles']);
+            let MATERIALES = [];
+
+            function setMateriales(d) {
+                MATERIALES = (d || []).map(x => ({
+                    nombre: x.nombre || '',
+                    carpeta: x.carpeta || '',
+                    mime: x.mime || '',
+                    url: x.url || '',
+                    thumb: x.thumb || '',
+                    t: toks(((x.carpeta || '') + ' ' + (x.nombre || '').replace(/\.[a-z0-9]{2,5}$/i, '')).replace(/([a-z])([A-Z])/g, '$1 $2'))
+                }));
+                renderDip();
+                renderBoot();
+                renderCam();
+            }
+
+            function findMateriales(nombre) {
+                const raw = toks(nombre);
+                const pt = raw.filter(w => !MAT_IGNORE.has(w));
+                const target = pt.length ? pt : raw;
+                if (!target.length || !MATERIALES.length) return [];
+
+                return MATERIALES.filter(m => {
+                    const inter = target.filter(w => m.t.includes(w)).length;
+                    if (target.length === 1) return inter === 1;
+                    return inter >= 2 && (inter / target.length) >= 0.5;
+                });
+            }
+
+            function matIcon(mime) {
+                if (/pdf/i.test(mime)) return '📄';
+                if (/video/i.test(mime)) return '🎬';
+                if (/presentation|slide/i.test(mime)) return '📊';
+                return '🖼️';
+            }
+
+            function materialesHTML(nombre) {
+                if (!nombre) return '';
+                const items = findMateriales(nombre);
+                if (!items.length) return '';
+
+                const cards = items.map(m =>
+                    '<a class="mat-card" href="' + esc(m.url) + '" target="_blank" rel="noopener" title="' + esc(m.nombre) + '">' +
+                    '<img class="mat-thumb" src="' + esc(m.thumb) + '" alt="' + esc(m.nombre) + '" loading="lazy" onerror="this.style.display=\'none\';this.nextElementSibling.style.display=\'flex\'">' +
+                    '<div class="mat-fallback">' + matIcon(m.mime) + '</div>' +
+                    '<div class="mat-info"><div class="mat-name">' + esc(m.nombre) + '</div></div>' +
+                    '</a>'
+                ).join('');
+
+                return '<div class="mat-sec">' +
+                    '<div class="mat-head"><div class="sec-title" style="margin:0">🎨 Materiales visuales disponibles (' + items.length + ')</div>' +
+                    '<a href="' + DRIVE_GENERAL_URL + '" target="_blank" rel="noopener">Ver carpeta completa ↗</a></div>' +
+                    '<div class="hint" style="margin:0 0 10px">📂 Ruta en Drive: <b>Catalogo Programas › Educación Continua / Diplomados</b></div>' +
+                    '<div class="mat-grid">' + cards + '</div></div>';
             }
 
             function runsOf(meses) {
@@ -2033,6 +2232,7 @@
                     '<div class="summary">' + summaryItem('Duración', dur) + summaryItem('Fechas de inicio', inicioResumen(p)) +
                     (unico ? summaryItem('Código / etiqueta', o1.codigo) : summaryItem('Etiqueta opción 1', o1.codigo) + summaryItem('Etiqueta opción 2', o2.codigo)) +
                     summaryItem('Bloque', 'Bloque ' + p.bloque) + '</div>' +
+                    materialesHTML(p.nombre) +
                     finishBlock();
             }
             dipResult.addEventListener('click', e => {
@@ -2058,6 +2258,7 @@
                     '<div class="prog-name">' + esc(titulo) + '</div><div class="prog-meta">Bootcamp · 6 pagos mensuales o una sola exhibición</div>' +
                     '<div class="options two">' + plans.map(optionCard).join('') + '</div>' +
                     '<div class="summary">' + summaryItem('Tipo', 'Bootcamp') + summaryItem('Pago mensual', '6 pagos') + summaryItem('Una exhibición', 'Descuento adicional') + '</div>' +
+                    materialesHTML(boot.name) +
                     finishBlock();
                 updateFichaBtnBootcamp();
             }
@@ -2080,6 +2281,7 @@
                     '<div class="prog-name">' + esc(DATA.cambridge.titulo) + '</div><div class="prog-meta">' + (plans.length > 1 ? 'El alumno elige una de las dos opciones' : 'Opción única de pago') + '</div>' +
                     '<div class="options' + (plans.length > 1 ? ' two' : '') + '">' + plans.map(optionCard).join('') + '</div>' +
                     '<div class="summary">' + summaryItem('Perfil', perfilTxt) + plans.map((pl, i) => summaryItem(plans.length > 1 ? 'Etiqueta opción ' + (i + 1) : 'Etiqueta', pl.codigo)).join('') + '</div>' +
+                    materialesHTML('Cambridge') +
                     finishBlock();
                 updateFichaBtnCam();
             }
@@ -2240,6 +2442,10 @@
                     setFichas(d);
                 })
                 .catch(err => console.error('Error cargando fichas:', err));
+            fetch(FICHAS_URL + '?tipo=materiales')
+                .then(r => r.json())
+                .then(setMateriales)
+                .catch(err => console.error('Error cargando materiales:', err));
         })();
     </script>
 
