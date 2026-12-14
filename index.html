@@ -2046,6 +2046,7 @@
                DIPLOMADOS
                ===================================================== */
             const dip = { prog: null, tipo: null, speech: false, benefit: null, quote: null };
+            let DESC_DOM = 5;
             const progInput = $('progInput'), progList = $('progList'), fechaInput = $('fechaInput'), dipResult = $('dipResult');
             const tipoBtns = [...document.querySelectorAll('#tipoSeg button')];
             const rmktBtn = tipoBtns.find(b => b.dataset.tipo === 'RMKT');
@@ -2196,19 +2197,20 @@
                 const voxy = (o1.tags || []).includes('VOXY');
                 const ben = benefitsList(voxy).map(b => ({ nombre: b.nombre, desc: b.desc }));
                 const d5 = !!dip.desc5 && !unico;
-                const dsc = pl => { const ms = pl.meses.map(v => Math.round(v * 0.95)); return Object.assign({}, pl, { meses: ms, total: ms.reduce((a, b) => a + b, 0) }) };
+                const factor = 1 - (DESC_DOM / 100);
+                const dsc = pl => { const ms = pl.meses.map(v => Math.round(v * factor)); return Object.assign({}, pl, { meses: ms, total: ms.reduce((a, b) => a + b, 0) }) };
                 const q1 = d5 ? dsc(p1) : p1, q2 = (d5 && p2) ? dsc(p2) : p2;
                 dip.quote = {
-                    tab: 'dip', titulo: p.nombre, chips: d5 ? ['Duración: ' + dur, '5% de descuento en mensualidades'] : ['Duración: ' + dur],
+                    tab: 'dip', titulo: p.nombre, chips: d5 ? ['Duración: ' + dur, DESC_DOM + '% de descuento en mensualidades'] : ['Duración: ' + dur],
                     opciones: unico ? [toQuoteOpt(p1, 'Pago único')] : [toQuoteOpt(q1), toQuoteOpt(q2)], beneficios: ben, notas: []
                 };
                 let d5html = '';
                 if (!unico) {
-                    d5html = '<div class="d5"><button type="button" class="d5-btn' + (d5 ? ' on' : '') + '" data-act="d5" aria-pressed="' + d5 + '">' + (d5 ? '✔ 5% de descuento aplicado — clic para quitar' : '🏷️ Calcular mensualidades con 5% de descuento') + '</button>';
+                    d5html = '<div class="d5"><button type="button" class="d5-btn' + (d5 ? ' on' : '') + '" data-act="d5" aria-pressed="' + d5 + '">' + (d5 ? '✔ ' + DESC_DOM + '% de descuento aplicado — clic para quitar' : '🏷️ Calcular mensualidades con ' + DESC_DOM + '% de descuento') + '</button>';
                     if (d5) {
                         const card = (o, orig) => {
                             const q = toQuoteOpt(o); return '<div class="d5-card"><b>' + esc(o.label) + '</b>' + q.pagos.map(r => '<div class="d5-row"><span>' + esc(r.l) + '</span><span>' + esc(r.r) + '</span></div>').join('') +
-                                '<div class="d5-row d5-tot"><span>Total con 5%</span><span>' + fmt(o.total) + '</span></div><div class="d5-row d5-old"><span>Sin descuento</span><span>' + fmt(orig.total) + '</span></div></div>'
+                                '<div class="d5-row d5-tot"><span>Total con ' + DESC_DOM + '%</span><span>' + fmt(o.total) + '</span></div><div class="d5-row d5-old"><span>Sin descuento</span><span>' + fmt(orig.total) + '</span></div></div>'
                         };
                         d5html += '<div class="d5-grid">' + card(q1, p1) + card(q2, p2) + '</div><div class="d5-note">Solo visible para el agente. Este descuento se refleja en las cotizaciones que envíes al alumno (resumen y precio con beca).</div>';
                     }
@@ -2420,7 +2422,7 @@
                 const p = dip.prog, dur = p.duracion, tipo = dip.tipo;
                 const unico = tipo === 'PAGO_UNICO';
                 const mk = (o, label) => {
-                    const m = o.meses, last0 = m[m.length - 1], last = (dip.desc5 && !unico) ? Math.round(last0 * 0.95) : last0;
+                    const last = (dip.desc5 && !unico) ? Math.round(last0 * (1 - DESC_DOM / 100)) : last0;
                     return {
                         label, mensual: last, lista: o.precio_lista || null, pct: o.pct_beca || null,
                         pagos: m.map((_, i) => ({ l: 'Pago ' + (i + 1), r: fmt(last) })), total: o.total
@@ -2430,7 +2432,7 @@
                 if (unico) { const o = DATA.new_unico[dur]; opciones = [{ label: 'Pago único', pagos: [{ l: 'Pago único', r: fmt(o.total) }], total: o.total }]; tags = o.tags || [] }
                 else { const o1 = DATA.new_opt1[dur][tipo], o2 = DATA.new_opt2[dur][tipo]; opciones = [mk(o1, 'Opción 1'), mk(o2, 'Opción 2')]; tags = o1.tags || [] }
                 const ben = benefitsList(tags.includes('VOXY')).map(b => ({ nombre: b.nombre, desc: b.desc }));
-                openQuote({ tab: 'dip', titulo: p.nombre, chips: (dip.desc5 && !unico) ? ['Duración: ' + dur, 'Precio con beca', '5% de descuento en mensualidades'] : ['Duración: ' + dur, 'Precio con beca'], opciones, beneficios: ben, notas: [] });
+                openQuote({ tab: 'dip', titulo: p.nombre, chips: (dip.desc5 && !unico) ? ['Duración: ' + dur, 'Precio con beca', DESC_DOM + '% de descuento en mensualidades'] : ['Duración: ' + dur, 'Precio con beca'], opciones, beneficios: ben, notas: [] });
             });
 
             /* ---------- arranque ---------- */
@@ -2446,6 +2448,16 @@
                 .then(r => r.json())
                 .then(setMateriales)
                 .catch(err => console.error('Error cargando materiales:', err));
+
+            fetch(FICHAS_URL + '?tipo=config')
+                .then(r => r.json())
+                .then(c => {
+                    if (c && c.descuentoDom) {
+                        DESC_DOM = Number(c.descuentoDom) === 10 ? 10 : 5;
+                        renderDip();
+                    }
+                })
+                .catch(err => console.error('Error cargando config:', err));
         })();
     </script>
 
