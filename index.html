@@ -1597,7 +1597,6 @@
             padding: 6px 10px;
             border-radius: 8px;
             font: 600 12.5px var(--font-ui);
-            white-space: nowrap;
             opacity: 0;
             pointer-events: none;
             transform: translateX(6px);
@@ -2422,6 +2421,7 @@
                 const p = dip.prog, dur = p.duracion, tipo = dip.tipo;
                 const unico = tipo === 'PAGO_UNICO';
                 const mk = (o, label) => {
+                    const m = o.meses, last0 = m[m.length - 1];
                     const last = (dip.desc5 && !unico) ? Math.round(last0 * (1 - DESC_DOM / 100)) : last0;
                     return {
                         label, mensual: last, lista: o.precio_lista || null, pct: o.pct_beca || null,
