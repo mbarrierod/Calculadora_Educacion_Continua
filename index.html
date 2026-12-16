@@ -1770,6 +1770,76 @@
             overflow: hidden;
             word-break: break-word;
         }
+
+        /* Botón y ventana flotante del Copiloto (Chatbase) */
+        body:not(.auth-ok) .copilot-btn,
+        body:not(.auth-ok) .copilot-win {
+            display: none !important;
+        }
+
+        .copilot-btn {
+            position: fixed;
+            right: 24px;
+            bottom: 24px;
+            z-index: 46;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            height: 52px;
+            padding: 0 20px;
+            border: 0;
+            border-radius: 999px;
+            background: #00a800;
+            color: #ffffff;
+            font: 700 15px var(--font-ui);
+            cursor: pointer;
+            box-shadow: 0 8px 24px rgba(0, 0, 0, .45);
+            transition: transform .15s, background .15s, width .15s, padding .15s;
+        }
+
+        .copilot-btn:hover {
+            background: #009100;
+            transform: scale(1.04);
+        }
+
+        /* Cuando está abierto, se vuelve el círculo verde con la X */
+        .copilot-btn.is-open {
+            width: 52px;
+            padding: 0;
+            font-size: 22px;
+        }
+
+        .copilot-btn svg {
+            width: 20px;
+            height: 20px;
+            fill: none;
+            stroke: currentColor;
+            stroke-width: 2.2;
+            stroke-linecap: round;
+            stroke-linejoin: round;
+        }
+
+        .copilot-win {
+            position: fixed;
+            right: 24px;
+            bottom: 88px;
+            z-index: 46;
+            width: min(390px, calc(100vw - 32px));
+            height: min(600px, calc(100vh - 120px));
+            background: #ffffff;
+            border-radius: 16px;
+            overflow: hidden;
+            box-shadow: 0 18px 44px rgba(0, 0, 0, .55);
+            border: 1px solid var(--border);
+        }
+
+        .copilot-win iframe {
+            width: 100%;
+            height: 100%;
+            border: 0;
+            display: block;
+        }
     </style>
 
     <div class="app">
@@ -1783,9 +1853,19 @@
         </div>
         <div class="speech-float" id="speechFloat" hidden></div>
 
+        <div class="copilot-win" id="copilotWin" hidden>
+            <iframe id="copilotFrame" title="Copiloto - Asistente de Ventas" allow="microphone"></iframe>
+        </div>
+        <button type="button" class="copilot-btn" id="copilotBtn" aria-expanded="false" aria-controls="copilotWin">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+            </svg>
+            <span>Copiloto</span>
+        </button>
+
         <header>
-            <div class="brand">S4LEARNING · CONSULTA DE PRECIOS EN LLAMADA</div>
-            <h1>Calculadora de precios</h1>
+            <div class="brand">CALCULADORA DE PRECIOS EDUCACIÓN CONTINUA</div>
+            <h1>Constula precios</h1>
             <p class="sub">Elige el tipo de venta, revisa el precio que corresponde y cierra con la cotización lista
                 para enviar al cliente.</p>
         </header>
@@ -2557,6 +2637,25 @@
                 else { const o1 = DATA.new_opt1[dur][tipo], o2 = DATA.new_opt2[dur][tipo]; opciones = [mk(o1, 'Opción 1'), mk(o2, 'Opción 2')]; tags = o1.tags || [] }
                 const ben = benefitsList(tags.includes('VOXY')).map(b => ({ nombre: b.nombre, desc: b.desc }));
                 openQuote({ tab: 'dip', titulo: p.nombre, chips: (dip.desc5 && !unico) ? ['Duración: ' + dur, 'Precio con beca', DESC_DOM + '% de descuento en mensualidades'] : ['Duración: ' + dur, 'Precio con beca'], opciones, beneficios: ben, notas: [] });
+            });
+
+            /* ---------- Copiloto (Chatbase) ---------- */
+            const COPILOT_URL = 'https://www.chatbase.co/chatbot-iframe/0RPBTkKyPuBT4l2lkrf1x';
+            const copilotBtn = $('copilotBtn'), copilotWin = $('copilotWin'), copilotFrame = $('copilotFrame');
+            const copilotIconHTML = copilotBtn.innerHTML;
+            let copilotLoaded = false;
+
+            copilotBtn.addEventListener('click', () => {
+                const open = copilotWin.hidden;
+                if (open && !copilotLoaded) {
+                    copilotFrame.src = COPILOT_URL;
+                    copilotLoaded = true;
+                }
+                copilotWin.hidden = !open;
+                copilotBtn.classList.toggle('is-open', open);
+                copilotBtn.setAttribute('aria-expanded', String(open));
+                copilotBtn.innerHTML = open ? '✕' : copilotIconHTML;
+                copilotBtn.setAttribute('aria-label', open ? 'Cerrar Copiloto' : 'Abrir Copiloto');
             });
 
             /* ---------- arranque ---------- */
